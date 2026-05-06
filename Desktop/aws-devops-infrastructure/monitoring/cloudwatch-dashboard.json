@@ -1,0 +1,123 @@
+{
+  "widgets": [
+    {
+      "type": "text",
+      "x": 0, "y": 0, "width": 24, "height": 1,
+      "properties": {
+        "markdown": "# 🚀 MyApp Infrastructure Dashboard — ${environment}"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0, "y": 1, "width": 8, "height": 6,
+      "properties": {
+        "title": "EC2 CPU Utilization (%)",
+        "metrics": [
+          ["AWS/EC2", "CPUUtilization", "AutoScalingGroupName", "myapp-${environment}-asg",
+           { "stat": "Average", "period": 60, "color": "#1f77b4" }]
+        ],
+        "view": "timeSeries",
+        "yAxis": { "left": { "min": 0, "max": 100 } },
+        "annotations": {
+          "horizontal": [
+            { "value": 75, "label": "Scale-Up Threshold", "color": "#d62728" },
+            { "value": 25, "label": "Scale-Down Threshold", "color": "#2ca02c" }
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 8, "y": 1, "width": 8, "height": 6,
+      "properties": {
+        "title": "ALB Requests per Minute",
+        "metrics": [
+          ["AWS/ApplicationELB", "RequestCount", "LoadBalancer", "myapp-${environment}-alb",
+           { "stat": "Sum", "period": 60, "color": "#2ca02c" }]
+        ],
+        "view": "timeSeries"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 16, "y": 1, "width": 8, "height": 6,
+      "properties": {
+        "title": "ALB HTTP 5xx Errors",
+        "metrics": [
+          ["AWS/ApplicationELB", "HTTPCode_ELB_5XX_Count", "LoadBalancer", "myapp-${environment}-alb",
+           { "stat": "Sum", "period": 60, "color": "#d62728" }]
+        ],
+        "view": "timeSeries"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0, "y": 7, "width": 8, "height": 6,
+      "properties": {
+        "title": "RDS CPU Utilization (%)",
+        "metrics": [
+          ["AWS/RDS", "CPUUtilization", "DBInstanceIdentifier", "myapp-${environment}-mysql",
+           { "stat": "Average", "period": 60, "color": "#ff7f0e" }]
+        ],
+        "view": "timeSeries",
+        "yAxis": { "left": { "min": 0, "max": 100 } }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 8, "y": 7, "width": 8, "height": 6,
+      "properties": {
+        "title": "RDS DB Connections",
+        "metrics": [
+          ["AWS/RDS", "DatabaseConnections", "DBInstanceIdentifier", "myapp-${environment}-mysql",
+           { "stat": "Average", "period": 60, "color": "#9467bd" }]
+        ],
+        "view": "timeSeries",
+        "annotations": {
+          "horizontal": [{ "value": 80, "label": "Alarm Threshold", "color": "#d62728" }]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 16, "y": 7, "width": 8, "height": 6,
+      "properties": {
+        "title": "RDS Free Storage (GB)",
+        "metrics": [
+          ["AWS/RDS", "FreeStorageSpace", "DBInstanceIdentifier", "myapp-${environment}-mysql",
+           { "stat": "Average", "period": 300, "color": "#8c564b" }]
+        ],
+        "view": "timeSeries"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0, "y": 13, "width": 12, "height": 6,
+      "properties": {
+        "title": "ALB Target Response Time (ms)",
+        "metrics": [
+          ["AWS/ApplicationELB", "TargetResponseTime", "LoadBalancer", "myapp-${environment}-alb",
+           { "stat": "p99", "period": 60, "label": "p99", "color": "#d62728" }],
+          ["AWS/ApplicationELB", "TargetResponseTime", "LoadBalancer", "myapp-${environment}-alb",
+           { "stat": "p95", "period": 60, "label": "p95", "color": "#ff7f0e" }],
+          ["AWS/ApplicationELB", "TargetResponseTime", "LoadBalancer", "myapp-${environment}-alb",
+           { "stat": "Average", "period": 60, "label": "avg", "color": "#2ca02c" }]
+        ],
+        "view": "timeSeries"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12, "y": 13, "width": 12, "height": 6,
+      "properties": {
+        "title": "ASG Instance Count",
+        "metrics": [
+          ["AWS/AutoScaling", "GroupInServiceInstances", "AutoScalingGroupName", "myapp-${environment}-asg",
+           { "stat": "Average", "period": 60, "color": "#1f77b4" }]
+        ],
+        "view": "timeSeries",
+        "yAxis": { "left": { "min": 0 } }
+      }
+    }
+  ]
+}

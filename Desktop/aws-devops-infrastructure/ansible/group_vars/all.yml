@@ -1,0 +1,10 @@
+---
+# ansible/group_vars/all.yml
+# Shared variables for all Ansible roles
+
+project_name: myapp
+aws_region: us-east-1
+
+# These will be overridden via --extra-vars in CI/CD
+environment: dev
+s3_bucket: "myapp-dev-artifacts"

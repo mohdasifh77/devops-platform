@@ -1,0 +1,14 @@
+# ==============================================================
+# ansible/inventory/dev.ini
+# Replace IP addresses with actual EC2 instance IPs
+# Get IPs from: aws ec2 describe-instances --filters "Name=tag:Environment,Values=dev"
+# ==============================================================
+
+[webservers]
+# Add your EC2 private IP addresses here after terraform apply
+# 10.0.1.50 ansible_user=ec2-user ansible_ssh_private_key_file=~/.ssh/my-dev-keypair.pem
+# 10.0.2.50 ansible_user=ec2-user ansible_ssh_private_key_file=~/.ssh/my-dev-keypair.pem
+
+[webservers:vars]
+ansible_python_interpreter=/usr/bin/python3
+ansible_ssh_common_args='-o StrictHostKeyChecking=no'

@@ -1,0 +1,21 @@
+---
+# ==============================================================
+# Ansible Master Playbook: site.yml
+# Runs all roles against the correct hosts
+# Usage: ansible-playbook -i inventory/dev.ini playbooks/site.yml
+# ==============================================================
+
+- name: Configure Web Application Servers
+  hosts: webservers
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../group_vars/all.yml
+  roles:
+    - webserver
+
+- name: Validate Database Connectivity
+  hosts: webservers
+  become: true
+  roles:
+    - database

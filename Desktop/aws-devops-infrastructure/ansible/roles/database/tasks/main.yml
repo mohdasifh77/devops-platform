@@ -1,0 +1,56 @@
+---
+# ==============================================================
+# Role: database
+# Installs MySQL client, fetches creds, runs schema migrations
+# ==============================================================
+
+- name: Install MySQL client
+  ansible.builtin.yum:
+    name: mysql
+    state: present
+
+- name: Fetch DB credentials from Secrets Manager
+  ansible.builtin.command:
+    cmd: >
+      aws secretsmanager get-secret-value
+      --secret-id "{{ project_name }}/{{ environment }}/db-credentials"
+      --region "{{ aws_region }}"
+      --query SecretString
+      --output text
+  register: db_secret_raw
+  changed_when: false
+  no_log: true
+
+- name: Parse DB secret
+  ansible.builtin.set_fact:
+    db_secret: "{{ db_secret_raw.stdout | from_json }}"
+  no_log: true
+
+- name: Test database connectivity
+  ansible.builtin.command:
+    cmd: >
+      mysql -h {{ db_secret.host }}
+            -u {{ db_secret.username }}
+            -p{{ db_secret.password }}
+            {{ db_secret.dbname }}
+            -e "SELECT 1;"
+  register: db_ping
+  changed_when: false
+  no_log: true
+  failed_when: db_ping.rc != 0
+
+- name: Run DB schema migration
+  ansible.builtin.command:
+    cmd: >
+      mysql -h {{ db_secret.host }}
+            -u {{ db_secret.username }}
+            -p{{ db_secret.password }}
+            {{ db_secret.dbname }}
+  args:
+    stdin: "{{ lookup('file', playbook_dir + '/../scripts/schema.sql') }}"
+  changed_when: true
+  no_log: true
+
+- name: Report DB connectivity status
+  ansible.builtin.debug:
+    msg: "✅ Database connectivity verified: {{ db_secret.host }}"

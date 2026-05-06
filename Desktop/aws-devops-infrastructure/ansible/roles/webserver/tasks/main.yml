@@ -1,0 +1,88 @@
+---
+# ==============================================================
+# Role: webserver
+# Installs Docker, Nginx, starts the app
+# ==============================================================
+
+- name: Update all packages
+  ansible.builtin.yum:
+    name: "*"
+    state: latest
+    update_cache: true
+
+- name: Install required packages
+  ansible.builtin.yum:
+    name:
+      - docker
+      - git
+      - jq
+      - python3-pip
+      - amazon-cloudwatch-agent
+    state: present
+
+- name: Install Docker SDK for Python
+  ansible.builtin.pip:
+    name: docker
+    state: present
+
+- name: Start and enable Docker
+  ansible.builtin.systemd:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Add ec2-user to docker group
+  ansible.builtin.user:
+    name: ec2-user
+    groups: docker
+    append: true
+
+- name: Install Docker Compose
+  ansible.builtin.get_url:
+    url: "https://github.com/docker/compose/releases/download/v2.24.0/docker-compose-linux-x86_64"
+    dest: /usr/local/bin/docker-compose
+    mode: '0755'
+
+- name: Create application directory
+  ansible.builtin.file:
+    path: /opt/app
+    state: directory
+    owner: ec2-user
+    group: ec2-user
+    mode: '0755'
+
+- name: Create log directory
+  ansible.builtin.file:
+    path: /var/log/app
+    state: directory
+    owner: ec2-user
+    group: ec2-user
+    mode: '0755'
+
+- name: Configure CloudWatch Agent
+  ansible.builtin.template:
+    src: cloudwatch-agent.json.j2
+    dest: /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart CloudWatch Agent
+
+- name: Start and enable CloudWatch Agent
+  ansible.builtin.systemd:
+    name: amazon-cloudwatch-agent
+    state: started
+    enabled: true
+
+- name: Pull application docker-compose from S3
+  ansible.builtin.command:
+    cmd: "aws s3 cp s3://{{ s3_bucket }}/releases/latest/docker-compose.yml /opt/app/docker-compose.yml"
+  become_user: ec2-user
+  changed_when: true
+
+- name: Start application with Docker Compose
+  community.docker.docker_compose:
+    project_src: /opt/app
+    state: present
+    pull: true
+  become_user: ec2-user
