@@ -218,3 +218,4 @@ MIT License — free to use for learning and production.
 ---
 
 > ⭐ **Star this repo** if it helped you! Built for DevOps engineers who want real-world AWS automation experience.
+# Pipeline trigger
