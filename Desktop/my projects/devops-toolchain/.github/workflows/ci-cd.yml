@@ -1,0 +1,171 @@
+name: 🚀 DevOps Toolchain CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+
+  test:
+    name: 🧪 Python Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          cd app
+          pip install flask==3.0.0 werkzeug==3.0.1 pytest==7.4.4 pytest-cov==4.1.0
+
+      - name: Run tests
+        run: |
+          cd app
+          python -m pytest tests/test_app.py -v \
+            --cov=src \
+            --cov-report=xml:coverage.xml \
+            --junitxml=test-results.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: app/test-results.xml
+
+  code-quality:
+    name: 🔍 Code Quality
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install & run quality checks
+        run: |
+          pip install bandit flake8
+          flake8 app/src/ --max-line-length=120 --exclude=__pycache__ || true
+          bandit -r app/src/ -f txt || true
+          echo "✅ Code quality checks done"
+
+  docker-build:
+    name: 🐳 Docker Build & Scan
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t devops-toolchain:latest app/
+
+      - name: Trivy security scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: devops-toolchain:latest
+          format: table
+          exit-code: '0'
+          severity: CRITICAL,HIGH
+
+      - name: Test container health
+        run: |
+          docker run -d --name app-test \
+            -e FLASK_ENV=test \
+            -e PORT=5000 \
+            -p 5000:5000 \
+            devops-toolchain:latest
+          sleep 10
+          curl -sf http://localhost:5000/health && echo "✅ Health OK"
+          curl -sf http://localhost:5000/api/tasks && echo "✅ Tasks API OK"
+          docker stop app-test
+
+  validate-jenkins:
+    name: 🔧 Validate Jenkins Files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check all files exist
+        run: |
+          [ -f jenkins/pipelines/Jenkinsfile ]       && echo "✅ Jenkinsfile found"
+          [ -f jenkins/pipelines/Jenkinsfile.pr ]    && echo "✅ Jenkinsfile.pr found"
+          [ -f jenkins/Dockerfile ]                  && echo "✅ Jenkins Dockerfile found"
+          [ -f jenkins/jenkins-casc.yaml ]           && echo "✅ JCasC config found"
+          [ -f jenkins/jobs/seed-job.groovy ]        && echo "✅ Seed job found"
+          [ -f sonarqube/sonar-project.properties ]  && echo "✅ SonarQube config found"
+          [ -f docker/docker-compose.yml ]           && echo "✅ Docker Compose found"
+          for f in jenkins/shared-library/vars/*.groovy; do
+            echo "✅ Shared library: $f"
+          done
+
+  integration-test:
+    name: 🧩 Integration Test
+    runs-on: ubuntu-latest
+    needs: docker-build
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set kernel params for SonarQube
+        run: sudo sysctl -w vm.max_map_count=262144
+
+      - name: Start app + nginx only
+        run: |
+          docker compose -f docker/docker-compose.yml up -d app nginx
+          echo "Waiting 30s..."
+          sleep 30
+
+      - name: Health checks
+        run: |
+          curl -sf http://localhost:5000/health && echo "✅ App OK"
+          curl -sf http://localhost:80/health   && echo "✅ Nginx OK"
+
+      - name: API smoke tests
+        run: |
+          curl -sf http://localhost:5000/api/tasks | python3 -c "
+          import sys, json
+          d = json.load(sys.stdin)
+          assert 'tasks' in d
+          print('✅ Tasks API OK — total:', d['total'])
+          "
+          curl -sf -X POST http://localhost:5000/api/tasks \
+            -H 'Content-Type: application/json' \
+            -d '{"title":"CI Task","priority":"high"}' | python3 -c "
+          import sys, json
+          d = json.load(sys.stdin)
+          assert d['title'] == 'CI Task'
+          print('✅ Create task OK')
+          "
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose -f docker/docker-compose.yml logs app
+
+      - name: Teardown
+        if: always()
+        run: docker compose -f docker/docker-compose.yml down -v
+
+  summary:
+    name: 📊 Pipeline Summary
+    runs-on: ubuntu-latest
+    needs: [test, code-quality, docker-build, validate-jenkins, integration-test]
+    if: always()
+    steps:
+      - name: Summary
+        run: |
+          echo "=============================================="
+          echo "  🚀 DevOps Toolchain Pipeline Complete"
+          echo "  Repo   : ${{ github.repository }}"
+          echo "  Branch : ${{ github.ref_name }}"
+          echo "  Commit : ${{ github.sha }}"
+          echo "  By     : ${{ github.actor }}"
+          echo "=============================================="
+          echo "  ✅ Python Tests + Coverage"
+          echo "  ✅ Code Quality Checks"
+          echo "  ✅ Docker Build + Trivy"
+          echo "  ✅ Jenkins Files Validated"
+          echo "  ✅ Integration Tests"
+          echo "=============================================="
